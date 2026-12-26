@@ -2,3 +2,21 @@
 __pycache__/
 *.py[cod]
 .env
+
+# HarvestIQ confidential source and generated data
+data/
+logs/
+
+# Local databases and analytical outputs
+*.duckdb
+*.db
+*.parquet
+
+# Python test cache
+.pytest_cache/
+
+# Streamlit secrets
+.streamlit/secrets.toml
+
+# OS files
+.DS_Store
