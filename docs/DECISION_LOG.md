@@ -56,3 +56,12 @@
 ---
 
 **Important:** These entries document the client's requested rules. They must remain marked **Pending Client Confirmation** until Snehal explicitly approves them.
+## Open Items – First Slice
+
+- Timeline for the first slice: Open / Not yet decided.
+- First-slice deliverables: Open / Not yet decided.
+- Scope restriction: Work is limited to the approved Phase 1 design.
+- Next-step approval: Do not proceed until explicit approval
+  is received from Snehal.
+
+Status: Awaiting timeline, deliverables, and further instructions.
