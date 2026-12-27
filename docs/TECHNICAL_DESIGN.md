@@ -119,81 +119,450 @@ This is the proposed architecture. Final implementation details are subject to s
 
 The team will select the final processing library and confirm whether each supporting technology is required.
 
-## 5. Source Data Inventory
+## 5. Source Data Inventory and Profiling
 
-The client has provided twelve monthly source files, along with the BRD, report formats and public market-data guide.
+### 5.1 Source Files
 
-The following information will be recorded for each source:
+The source archive supplied for Phase 1 is:
 
-| Attribute | Description |
-|---|---|
-| Source file name | Original file name |
-| Reporting period | Month and year covered |
-| File format | Actual format identified during inspection |
-| Sheet/table name | Actual source sheet or table |
-| Source row count | Number of original data rows |
-| Column names | Original field names |
-| Processing status | Pending, processed or failed |
-| Notes | Missing fields or structural issues |
+`PGA_gul_patti_Dec25_Nov26.zip`
 
-The actual source columns and formats are pending inspection. No final database schema will be assumed before that inspection.
+It contains twelve monthly CSV exports covering December 2025 to November 2026.
+
+| Month | Source rows |
+|---|---:|
+| December 2025 | 580 |
+| January 2026 | 594 |
+| February 2026 | 604 |
+| March 2026 | 442 |
+| April 2026 | 327 |
+| May 2026 | 249 |
+| June 2026 | 126 |
+| July 2026 | 116 |
+| August 2026 | 128 |
+| September 2026 | 241 |
+| October 2026 | 323 |
+| November 2026 | 524 |
+| **Total** | **4,254** |
+
+### 5.2 Source Schema
+
+Profiling confirmed that all twelve files use the same 18 source columns in the same order. No malformed row-length records were found during the structural profiling run.
+
+| No. | Source column | Intended meaning |
+|---:|---|---|
+| 1 | TXN_NO | Transaction reference |
+| 2 | TXN_DATE | Transaction date |
+| 3 | TYPE | Transaction type |
+| 4 | PARTY_CODE | Party reference |
+| 5 | PARTY_NAME | Party name; sensitive |
+| 6 | MOBILE | Contact number; sensitive |
+| 7 | VILLAGE | Village |
+| 8 | VARIETY | Product variety or pack description |
+| 9 | GRADE | Product grade |
+| 10 | QTY | Recorded quantity |
+| 11 | UNIT | Quantity unit |
+| 12 | RATE | Recorded rate |
+| 13 | AMOUNT | Recorded transaction amount |
+| 14 | MARKET | Market |
+| 15 | PAY_DATE | Recorded payment date |
+| 16 | REMARKS | Source remarks |
+| 17 | COMMISSION | Recorded commission |
+| 18 | HAMALI | Recorded handling/loading charge |
+
+The ingestion layer adds two provenance fields without changing the original business values:
+
+- `SOURCE_FILE`: original monthly filename.
+- `SOURCE_RECORD_NUMBER`: original CSV record number.
+
+These provenance fields are not part of the client's original 18-column schema.
+
+### 5.3 Structural and Completeness Findings
+
+The initial profile identified the following blank-field counts:
+
+| Column | Blank rows | Percentage |
+|---|---:|---:|
+| REMARKS | 1,758 | 41.33% |
+| COMMISSION | 1,550 | 36.44% |
+| HAMALI | 1,549 | 36.41% |
+| MOBILE | 1,357 | 31.90% |
+| MARKET | 1,175 | 27.62% |
+| VILLAGE | 843 | 19.82% |
+| PAY_DATE | 347 | 8.16% |
+| PARTY_CODE | 188 | 4.42% |
+
+No blank values were found in the other ten source columns.
+
+Blank values are retained as source conditions. They are not automatically replaced with zero, default commission, inferred market or other assumed values.
+
+### 5.4 Date and Numeric Profiling
+
+- All 4,254 transaction dates were successfully parsed.
+- 347 payment-date values are blank.
+- Four payment-date values are invalid calendar dates.
+- 45 records have a payment date earlier than their transaction date.
+- QTY, RATE and AMOUNT were successfully parsed as positive numeric values in the initial validation run.
+- No zero or negative values were identified in those three numeric fields.
+
+These results establish parseability and basic validity; they do not establish that every amount or rate is commercially correct.
+
+### 5.5 Source-Value Preservation
+
+The ingestion process reads the monthly CSV files directly from the ZIP archive.
+
+Original field values are retained as strings in the raw ingestion layer. Numeric conversion, date parsing, normalization and unit conversion are performed as separate processing operations.
+
+The original archive remains unchanged and is excluded from version control.
+
+Any future correction must be implemented as a documented, repeatable rule. No manual editing of the original source files is permitted.
+
+### 5.6 Interpretation Limitations
+
+The source profile reveals several unresolved business interpretations:
+
+- Blank commission values cannot yet be assumed to mean either 3% or zero.
+- Blank hamali values cannot automatically be treated as zero.
+- RATE does not explicitly identify its unit; the BRD's rate rule must be applied and tested.
+- BOX and product-variety descriptions require careful mapping before quantity conversion.
+- Transaction types such as `Sale`, `SALE` and `Vikri` must retain their original values until the approved classification mapping is documented.
+- Missing PAY_DATE values prevent complete payment-delay and interest calculations for the affected records.
+
+These items are carried into the risks and decision log. They must not be silently resolved by technical assumptions.
 
 ## 6. Proposed Data Model
 
-The following are logical entities for discussion. They are not yet approved physical database tables.
+### 6.1 Design Status
 
-| Logical entity | Purpose |
-|---|---|
-| Source Files | Register all incoming files |
-| Source Row Audit | Track the processing outcome of every source row |
-| Farmers | Represent farmers using non-identifying codes |
-| Traders | Represent trader records |
-| Auction Lots | Represent lots offered for auction |
-| Bids / Auction Results | Represent bid and auction outcomes |
-| Sales / Settlements | Represent confirmed sale and settlement details |
-| Farmer Payments | Track payments made to farmers |
-| Trader Receipts | Track payments received from traders |
-| Market Prices | Store public market-price observations |
-| Data Quality Issues | Record validation failures and reasons |
+The data model is divided into two layers:
 
-### 6.1 Relationships to Verify
+1. **First data-foundation slice:** source registration, raw record preservation, row-level audit and data-quality tracking.
+2. **Future analytical layer:** auction, party, payment and public market tables.
 
-- A source file contains multiple source records.
-- Source records must retain traceability to their original file and row number.
-- Auction bids must be associated with the correct lot.
-- Payment records must be matched using approved business rules.
-- Market prices must be comparable by date and colour grade, with other relevant commodity and market attributes verified.
+The current Python pipeline reads source records and generates profiling, duplicate and quality reports. It does not yet create or populate a relational database.
 
-Primary keys, foreign keys, field types and cardinalities will be documented after source inspection.
+The structures below are proposed logical and physical designs. They require review and approval before database implementation.
+
+### 6.2 First-Slice Tables
+
+#### Table 1: source_file_manifest
+
+**Purpose:** Maintain an inventory of all source files processed.
+
+**Grain:** One row per source CSV file per ingestion run.
+
+| Column | Proposed type | Description |
+|---|---|---|
+| source_file_id | BIGINT | Primary key |
+| source_file_name | VARCHAR | Original filename |
+| reporting_month | DATE | Month represented by the file |
+| source_row_count | INTEGER | Number of data records in the file |
+| file_checksum | VARCHAR | File integrity identifier |
+| ingestion_run_id | VARCHAR | Processing run reference |
+| processing_status | VARCHAR | Processing result |
+| created_at | TIMESTAMP | Registration timestamp |
+
+**Build logic:**
+- Discover CSV files in the supplied ZIP archive.
+- Record the original filename and reporting period.
+- Count data records.
+- Calculate a file checksum for reproducibility.
+- Associate the file with an ingestion run.
+
+**Current status:** File discovery and row counting are implemented in the profiling pipeline. Persistent manifest-table storage and checksum tracking are proposed.
+
+#### Table 2: raw_transaction
+
+**Purpose:** Preserve every original transaction record without overwriting source values.
+
+**Grain:** One row per original CSV data record.
+
+| Column | Proposed type | Description |
+|---|---|---|
+| source_file_id | BIGINT | Source-file reference |
+| source_record_number | INTEGER | Original CSV record number |
+| TXN_NO | VARCHAR | Original transaction reference |
+| TXN_DATE | VARCHAR | Original transaction date |
+| TYPE | VARCHAR | Original transaction type |
+| PARTY_CODE | VARCHAR | Original party code |
+| PARTY_NAME | VARCHAR | Original party name; restricted |
+| MOBILE | VARCHAR | Original contact number; restricted |
+| VILLAGE | VARCHAR | Original village |
+| VARIETY | VARCHAR | Original variety or pack description |
+| GRADE | VARCHAR | Original grade |
+| QTY | VARCHAR | Original quantity |
+| UNIT | VARCHAR | Original unit |
+| RATE | VARCHAR | Original rate |
+| AMOUNT | VARCHAR | Original amount |
+| MARKET | VARCHAR | Original market |
+| PAY_DATE | VARCHAR | Original payment-date value |
+| REMARKS | VARCHAR | Original remarks |
+| COMMISSION | VARCHAR | Original commission |
+| HAMALI | VARCHAR | Original handling charge |
+
+**Proposed primary key:** `(source_file_id, source_record_number)`.
+
+**Build logic:**
+- Read each CSV file directly from the ZIP archive.
+- Preserve the original values as strings.
+- Add source filename and original record number as provenance.
+- Do not replace missing values with defaults.
+- Keep parsing and normalization in separate processing layers.
+
+**Current status:** Raw ingestion and source provenance are implemented in Python. The current records are loaded into the processing pipeline; persistent database storage is not yet implemented.
+
+#### Table 3: row_disposition_audit
+
+**Purpose:** Provide an auditable outcome for every source row.
+
+**Grain:** One row per source record per processing run.
+
+| Column | Proposed type | Description |
+|---|---|---|
+| audit_id | BIGINT | Primary key |
+| source_file_id | BIGINT | Source-file reference |
+| source_record_number | INTEGER | Original record reference |
+| ingestion_run_id | VARCHAR | Processing run |
+| processing_status | VARCHAR | Final row outcome |
+| reason_code | VARCHAR | Reason for correction or exclusion |
+| correction_details | TEXT | Original and corrected values, if applicable |
+| rule_version | VARCHAR | Applied processing-rule version |
+| processed_at | TIMESTAMP | Processing timestamp |
+
+Allowed final statuses:
+
+- `LOADED`
+- `CORRECTED`
+- `SET_ASIDE`
+
+A temporary `PENDING_REVIEW` state may be used while business decisions remain unresolved. It is not a final disposition.
+
+**Build logic:**
+- Link every audit entry to its original source row.
+- Record the validation and processing result.
+- Document every correction and set-aside reason.
+- Do not automatically exclude duplicate or suspected test records without an approved rule.
+
+**Current status:** Duplicate and quality flags are generated. Final row-level business dispositions and persistent audit storage are not yet implemented.
+
+#### Table 4: data_quality_issue
+
+**Purpose:** Store validation findings and make exceptions traceable.
+
+**Grain:** One row per detected issue per source record per processing run.
+
+| Column | Proposed type | Description |
+|---|---|---|
+| issue_id | BIGINT | Primary key |
+| source_file_id | BIGINT | Source-file reference |
+| source_record_number | INTEGER | Original record reference |
+| ingestion_run_id | VARCHAR | Processing run |
+| issue_code | VARCHAR | Machine-readable issue |
+| severity | VARCHAR | PASS, WARNING or ERROR |
+| affected_column | VARCHAR | Relevant source column |
+| observed_value | TEXT | Original value associated with issue |
+| issue_description | TEXT | Explanation |
+| resolution_status | VARCHAR | Open, resolved or accepted |
+| created_at | TIMESTAMP | Detection timestamp |
+
+**Build logic:**
+- Run validation rules against ingested records.
+- Create an issue for each detected exception.
+- Preserve the original value and source-row reference.
+- Track resolution separately from detection.
+
+**Current status:** Quality assessment and CSV issue reports are implemented. Persistent database storage and issue-resolution tracking are proposed.
+
+### 6.3 Future Analytical Tables
+
+The following tables are part of the proposed target design. They are not part of the current implemented first slice.
+
+| Proposed table | Grain and purpose | Source / build logic |
+|---|---|---|
+| dim_party | One row per coded party | PARTY_CODE and approved farmer/trader classification |
+| dim_pack | One row per approved canonical pack | VARIETY and UNIT mappings, retaining original labels |
+| dim_grade | One row per approved canonical grade | GRADE mapping after client confirmation |
+| dim_date | One row per calendar date | Generated calendar attributes |
+| fact_aavak | One row per validated inbound/arrival transaction | Approved mapping of source transaction types |
+| fact_vikri | One row per validated sale transaction | Approved mapping of source transaction types |
+| fact_patti | One row per confirmed farmer settlement record | Source mapping and settlement interpretation to be confirmed |
+| fact_farmer_payment | One row per actual farmer payment event | Requires confirmed payment-event data |
+| fact_trader_receipt | One row per actual trader receipt event | Requires confirmed receipt-event data |
+| fact_public_market_daily | One row per date, market and available commodity/grade combination | Verified public market-price and arrivals dataset |
+| bridge_lot_transaction_match | One row per approved lot-to-transaction match | Client-confirmed matching rules |
+
+### 6.4 Key Relationships
+
+The proposed first-slice relationships are:
+
+- `source_file_manifest` 1-to-many `raw_transaction`.
+- `raw_transaction` 1-to-many `data_quality_issue`.
+- `raw_transaction` 1-to-many `row_disposition_audit` across processing runs.
+
+Future analytical relationships will include:
+
+- Party references through coded party identifiers.
+- Auction transactions linked to approved pack, grade and date dimensions.
+- Lot matching records linked to the relevant source transactions.
+- Payment events linked through approved settlement and allocation rules.
+- Public market observations linked by date, market, commodity and comparable grade attributes.
+
+### 6.5 Privacy and Key Management
+
+- PARTY_NAME and MOBILE remain restricted to the raw source layer.
+- Analytical party tables will use coded identifiers.
+- Source-file and source-record references must remain available for audit.
+- Natural source references such as TXN_NO must not be assumed unique without validation.
+- Primary and foreign key constraints will be enforced when the database layer is implemented.
+
+### 6.6 Design Decisions Still Required
+
+The following must be resolved before the future analytical tables can be finalized:
+
+1. Approved mapping of Aavak, Patti, Purchase, Sale, SALE and Vikri.
+2. Whether all source varieties and box descriptions follow the same quantity conversion.
+3. The exact relationship between auction lots, bids, patti and trader sales.
+4. The meaning of PAY_DATE and availability of separate farmer-payment and trader-receipt dates.
+5. The approved public market grade and variety mapping.
+
+No analytical table should silently infer these business relationships.
 
 ## 7. Source Row Accounting
 
-Every source row must have exactly one final processing outcome:
+### 7.1 Row Accounting Principle
 
-1. **Loaded:** Record passes validation and is included in the analytical pipeline.
-2. **Loaded with correction:** Record is included after a documented, traceable correction.
-3. **Set aside:** Record is excluded with a specific reason.
+Every source data row must remain traceable to its original monthly file and CSV record number.
 
-### 7.1 Proposed Audit Information
+The accounting process distinguishes two different outcomes:
+
+1. **Technical ingestion:** whether the source row was successfully read and retained by the processing pipeline.
+2. **Final business disposition:** whether the row is approved for analytical use, requires a documented correction, or must be set aside.
+
+Successful ingestion does not automatically mean that a row is approved for business analysis.
+
+### 7.2 Source-to-Pipeline Reconciliation
+
+The initial full-archive pipeline run produced the following results:
+
+| Reconciliation measure | Rows |
+|---|---:|
+| Source rows discovered across 12 files | 4,254 |
+| Records loaded into the processing pipeline | 4,254 |
+| Difference between discovered and loaded rows | 0 |
+
+The monthly source counts are:
+
+| Source month | Source rows |
+|---|---:|
+| December 2025 | 580 |
+| January 2026 | 594 |
+| February 2026 | 604 |
+| March 2026 | 442 |
+| April 2026 | 327 |
+| May 2026 | 249 |
+| June 2026 | 126 |
+| July 2026 | 116 |
+| August 2026 | 128 |
+| September 2026 | 241 |
+| October 2026 | 323 |
+| November 2026 | 524 |
+| **Total** | **4,254** |
+
+All twelve files were structurally profiled with the same 18 source columns. No malformed row-length records were found in the profiling run.
+
+### 7.3 Current Record-Level Quality Outcomes
+
+The pipeline assigned the following quality results:
+
+| Quality result | Records |
+|---|---:|
+| PASS | 3,858 |
+| WARNING | 392 |
+| ERROR | 4 |
+| **Total assessed** | **4,254** |
+
+The 392 warning records comprise:
+
+- 347 records with a missing payment date.
+- 45 records with a payment date earlier than the transaction date.
+
+The four error records contain invalid payment-date values.
+
+These quality categories describe validation results. They do not represent records deleted or excluded from ingestion.
+
+### 7.4 Duplicate and Suspected Test-Record Audit
+
+The duplicate audit identified:
+
+| Finding | Groups | Records represented |
+|---|---:|---:|
+| Exact duplicate groups | 49 | 100 |
+| Transaction-reference conflict groups | 13 | 26 |
+| Suspected TEST/DEMO records | Not treated as independent groups | 13 |
+
+The 100 records in exact duplicate groups represent 51 additional occurrences beyond one retained occurrence per group.
+
+All records in the identified groups are preserved in the audit reports. The 13 suspected TEST/DEMO records overlap with transaction-conflict groups.
+
+These findings are candidate flags, not approved exclusion decisions. The counts must not be added to the quality-result counts or to each other as if they represented mutually exclusive records.
+
+### 7.5 Final Business Disposition
+
+At the current implementation stage:
+
+- All 4,254 source rows have been read into the pipeline.
+- No source rows have been manually changed.
+- Duplicate, conflict and suspected TEST/DEMO candidates have been reported.
+- Quality exceptions have been reported.
+- No final business-approved set-aside decisions have been applied.
+- No final business-approved correction decisions have been applied.
+
+Therefore, the current evidence proves complete technical ingestion and quality assessment, but it does not yet prove final analytical eligibility for every record.
+
+Final disposition requires documented rules and review of the flagged candidates. Until that process is approved, records must remain traceable and must not be silently deleted.
+
+### 7.6 Proposed Row-Level Audit Fields
+
+The proposed audit design will retain:
 
 | Field | Purpose |
 |---|---|
-| source_file_id | Identifies the source file |
-| source_row_number | Original row position |
-| processing_status | Loaded, corrected or set aside |
-| correction_details | Documents any correction |
-| rejection_reason | Explains why a row was set aside |
+| source_file_id | Identifies the registered source file |
+| source_record_number | Original CSV record number |
+| ingestion_run_id | Identifies the processing run |
+| ingestion_status | Records whether ingestion succeeded |
+| final_disposition | Records the approved business outcome |
+| reason_code | Identifies a correction, exception or set-aside reason |
+| correction_details | Records original and corrected values |
+| rule_version | Identifies the applied processing rule |
 | processed_at | Records processing time |
 
-### 7.2 Reconciliation Rule
+The final disposition will use:
 
-For each source file:
+- `LOADED`: approved for analytical use without correction.
+- `CORRECTED`: approved for analytical use after a documented correction.
+- `SET_ASIDE`: excluded from analytical use with an approved reason.
+- `PENDING_REVIEW`: temporary state while a business decision is outstanding.
 
-**Total source rows = Loaded rows + Corrected rows + Set-aside rows**
+`PENDING_REVIEW` is not a final outcome.
 
-The team will verify that counts reconcile for every monthly file and across all twelve files.
+### 7.7 Reconciliation Requirement
 
-Duplicates and test records will be identified and listed separately in the data quality output, with their final processing outcome recorded.
+For every source file and processing run, the final accounting must satisfy:
+
+**Total source rows = LOADED + CORRECTED + SET_ASIDE**
+
+Temporary pending records must be reported separately until resolved. A run cannot be described as having complete final disposition while unresolved rows remain.
+
+The reconciliation must also verify that:
+
+- Every source row has a unique source-file and record-number reference.
+- No source row is silently lost between ingestion and disposition.
+- Every correction has an original value, corrected value and rule reference.
+- Every set-aside row has a specific reason.
+- Duplicate and conflict reports remain traceable to the original records.
+
+**Current status:** The 4,254-row technical ingestion reconciliation is complete for the initial run. Persistent row-level disposition tracking and final business-approved reconciliation remain pending.
 
 ## 8. Data Validation Strategy
 
