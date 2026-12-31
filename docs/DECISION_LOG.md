@@ -4,8 +4,8 @@
 **Client:** Panchganga Gul Adat
 **Phase:** Phase 1
 **Document status:** Client business rules confirmed; implementation and remaining details subject to verification
-**Version:** 1.1
-**Last updated:** 30-Dec-2026
+**Version:** 1.3
+**Last updated:** 31-Dec-2026
 
 ## 1. Decision register
 
@@ -17,7 +17,7 @@
 | DEC-004 | Do not include external market-price benchmarking in Phase 1. | The proposed benchmark has not been confirmed by the client. | Confirmed by Client | 30-Dec-2026 |
 | DEC-005 | Blank payment date is labelled "Not recorded". Invalid payment dates or dates before the transaction date are labelled "Needs verification". Keep these records visible and do not calculate overdue ageing until verified. | Prevents misleading payment and overdue calculations. | Confirmed by Client | 30-Dec-2026 |
 | DEC-006 | Monthly trader statements are deferred to the next release. | Keeps the current release within the agreed scope. | Confirmed by Client | 30-Dec-2026 |
-
+| DEC-007 | Assign one consistent anonymised ID to each individual farmer across all transaction types. Do not merge different individuals or assign farmer IDs to traders. | Ensures consistent farmer identification while protecting individual privacy and preventing incorrect identity merging. | Farmer-ID rule confirmed; Transaction Role Mapping Pending | 31-Dec-2026 |
 ## 2. Decision details and implementation notes
 
 ### DEC-001 — Patti-to-trader-sale matching
@@ -70,6 +70,21 @@
 - Monthly trader statements are deferred to the next release.
 - They are not part of the current Phase 1 implementation scope.
 
+### DEC-007 — Farmer identity anonymisation
+
+- Each individual farmer must receive one consistent anonymised ID across all transaction types.
+- The same farmer must retain the same ID wherever that individual appears.
+- Different individuals must never be merged into one farmer identity.
+- Traders must not receive farmer IDs.
+- Preserve the original identity mapping in a protected local file outside Git.
+- Do not expose farmer names, phone numbers or addresses in logs, processed outputs or repository files.
+
+**Open details:**
+- Confirm which transaction types represent farmers and which represent traders.
+- On 31-Dec-2026, Snehal reconfirmed that the transaction-type mapping is not yet confirmed and that she will check with Vinayak Joshi (Munim).
+- Keep the farmer/trader transaction-type mapping as an open assumption until Snehal provides confirmation.
+- Do not perform production farmer-ID assignment until the farmer/trader transaction roles are confirmed and identity resolution is sufficiently verified.
+- Once confirmed, assign one stable anonymised ID to each individual farmer across all transaction types. Never merge different people or assign farmer IDs to traders.
 ## 3. Additional implementation constraints and open decisions
 
 ### Quantity standardisation
@@ -86,11 +101,17 @@
 
 ### Farmer privacy
 
-- Replace farmer identifiers in clean tables with stable codes such as F001.
-- Keep the mapping between original identifiers and generated codes protected and outside Git.
-- Do not expose farmer names, phone numbers or addresses in logs.
-- Do not include personal data in repository outputs.
+- Replace farmer identifiers in clean tables with stable anonymised codes such as F001.
+- Assign one consistent ID to each individual farmer across all transaction types.
+- Never merge different individuals or assign farmer IDs to traders.
+- Keep the original-to-anonymised identity mapping protected and outside Git.
+- Do not expose farmer names, phone numbers or addresses in logs, processed outputs or repository files.
+- Do not assign production farmer IDs until transaction type roles and identity resolution are verified.
 
+**Open details:**
+- Transaction type mapping is awaiting confirmation from Vinayak Joshi (Munim), through client Snehal.
+- Resolve conflicting source identifiers without automatically merging individuals.
+- Determine a safe identity-resolution approach for records with missing or conflicting source codes.
 ### Other business-rule clarifications
 
 The following details remain open until confirmed:
@@ -116,9 +137,46 @@ The following details remain open until confirmed:
 |---|---|---|
 | 1.0 | 27-Dec-2026 | Initial Phase 1 decision log prepared from client feedback. |
 | 1.1 | 30-Dec-2026 | Updated confirmed business rules, excluded unapproved market benchmarking, documented payment handling, deferred trader statements and recorded quantity/privacy constraints. |
-
+| 1.2 | 30-Dec-2026 | Added client clarification on consistent farmer anonymised IDs, prohibited merging different individuals or assigning farmer IDs to traders, and recorded transaction role mapping as pending Munim confirmation. |
+| 1.3 | 31-Dec-2026 | Recorded Snehal's reconfirmation that transaction-type mapping remains open pending Vinayak Joshi's confirmation; farmer-ID assignment remains on hold. |
 ---
 
 **Important:** Client confirmation of a business rule does not mean its implementation is complete. Each decision must be verified against the code, processed data and tests before being marked technically complete.
 
 **Current status:** Confirmed business rules documented; implementation verification and remaining clarifications are pending.
+
+## Dashboard Access Control – Client Confirmed
+
+**Decision status:** Client confirmed
+**Confirmed by:** Snehal Kulkarni
+**Date:** 30 December 2026
+
+### 1. Staff Dashboard
+
+Staff users may access the dashboard and view overall outstanding totals.
+
+Staff users must not see:
+- Trader names associated with outstanding balances.
+- Individual trader-wise outstanding amounts.
+- Trader-specific outstanding ageing details.
+- Trader-level financial information through summary cards, tables, reports or exports.
+
+### 2. Partners-Only Dashboard
+
+Partners with authorised access may view:
+- Individual trader names.
+- Each trader's outstanding amount.
+- How long each outstanding amount has been outstanding.
+
+### 3. Access Restrictions
+
+- The partners-only dashboard must not be visible or accessible to staff login.
+- Trader-level financial data must be protected at the data-access and application levels.
+- Staff must not be able to retrieve restricted information through direct page URLs, summary cards, reports or exports.
+- Export permissions must follow the same access restrictions as dashboard views.
+
+### 4. Implementation Requirement
+
+Implement role-based access control for staff and partners.
+
+Verify access using separate staff and partner accounts. Confirm that staff cannot retrieve trader-specific outstanding information, including through exports or direct requests.
