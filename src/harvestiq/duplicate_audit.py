@@ -1,3 +1,4 @@
+
 import csv
 import re
 from collections import defaultdict
@@ -7,6 +8,14 @@ from pathlib import Path
 METADATA_FIELDS = {
     "SOURCE_FILE",
     "SOURCE_RECORD_NUMBER",
+}
+
+# These fields must never appear in exported audit reports.
+SENSITIVE_FIELDS = {
+    "PARTY_NAME",
+    "MOBILE",
+    "VILLAGE",
+    "PARTY_CODE",
 }
 
 TEST_DEMO_PATTERN = re.compile(
@@ -42,7 +51,7 @@ def audit_duplicates(records: list[dict]) -> dict:
                 "Records do not have a consistent source schema."
             )
 
-    # 1. Group exact duplicate source rows.
+    # 1. Identify exact duplicate records.
     signatures = defaultdict(list)
 
     for record in records:
@@ -55,7 +64,7 @@ def audit_duplicates(records: list[dict]) -> dict:
     exact_duplicate_groups = []
     exact_duplicate_rows = []
 
-    for group_number, (signature, group) in enumerate(
+    for group_number, (_, group) in enumerate(
         signatures.items(),
         start=1,
     ):
@@ -82,7 +91,7 @@ def audit_duplicates(records: list[dict]) -> dict:
                 "RECORD_COUNT": len(group),
             })
 
-    # 2. Group repeated transaction numbers.
+    # 2. Identify transaction-number conflicts.
     transactions = defaultdict(list)
 
     for record in records:
@@ -110,31 +119,36 @@ def audit_duplicates(records: list[dict]) -> dict:
         if not differing_columns:
             continue
 
-        group_id = f"CONFLICT-{len(transaction_conflict_groups) + 1:04d}"
+        group_id = (
+            f"CONFLICT-{len(transaction_conflict_groups) + 1:04d}"
+        )
+
+        safe_differing_columns = [
+            column
+            for column in differing_columns
+            if column not in SENSITIVE_FIELDS
+        ]
 
         transaction_conflict_groups.append({
             "GROUP_ID": group_id,
             "TXN_NO": txn_no,
             "RECORD_COUNT": len(group),
-            "DIFFERING_COLUMNS": "|".join(differing_columns),
+            "DIFFERING_COLUMNS": "|".join(
+                safe_differing_columns
+            ),
         })
 
         for record in group:
-            row = {
+            transaction_conflict_rows.append({
                 "GROUP_ID": group_id,
                 "TXN_NO": txn_no,
                 "SOURCE_FILE": record.get("SOURCE_FILE"),
                 "SOURCE_RECORD_NUMBER": record.get(
                     "SOURCE_RECORD_NUMBER"
                 ),
-            }
+            })
 
-            for column in source_columns:
-                row[column] = record.get(column)
-
-            transaction_conflict_rows.append(row)
-
-    # 3. Flag suspected TEST/DEMO records.
+    # 3. Identify suspected TEST/DEMO records without exposing names.
     suspected_test_records = []
 
     for record in records:
@@ -147,7 +161,6 @@ def audit_duplicates(records: list[dict]) -> dict:
                     "SOURCE_RECORD_NUMBER"
                 ),
                 "TXN_NO": record.get("TXN_NO"),
-                "PARTY_NAME": party_name,
                 "FLAG": "SUSPECTED_TEST_OR_DEMO",
             })
 
@@ -169,69 +182,49 @@ def export_duplicate_reports(result: dict, output_dir: str) -> dict:
         "exact_duplicates": (
             output / "exact_duplicates.csv",
             result["exact_duplicate_rows"],
-        ),
-        "transaction_conflicts": (
-            output / "transaction_conflicts.csv",
-            result["transaction_conflict_rows"],
-        ),
-        "suspected_test_records": (
-            output / "suspected_test_records.csv",
-            result["suspected_test_records"],
-        ),
-    }
-
-    exported = {}
-
-    for report_name, (path, rows) in reports.items():
-        if rows:
-            columns = list(rows[0].keys())
-        elif report_name == "exact_duplicates":
-            columns = [
+            [
                 "GROUP_ID",
                 "TXN_NO",
                 "SOURCE_FILE",
                 "SOURCE_RECORD_NUMBER",
                 "RECORD_COUNT",
-            ]
-        elif report_name == "transaction_conflicts":
-            columns = [
+            ],
+        ),
+        "transaction_conflicts": (
+            output / "transaction_conflicts.csv",
+            result["transaction_conflict_rows"],
+            [
                 "GROUP_ID",
                 "TXN_NO",
                 "SOURCE_FILE",
                 "SOURCE_RECORD_NUMBER",
-                "TXN_DATE",
-                "TYPE",
-                "PARTY_CODE",
-                "PARTY_NAME",
-                "MOBILE",
-                "VILLAGE",
-                "VARIETY",
-                "GRADE",
-                "QTY",
-                "UNIT",
-                "RATE",
-                "AMOUNT",
-                "MARKET",
-                "PAY_DATE",
-                "REMARKS",
-                "COMMISSION",
-                "HAMALI",
-            ]
-        else:
-            columns = [
+            ],
+        ),
+        "suspected_test_records": (
+            output / "suspected_test_records.csv",
+            result["suspected_test_records"],
+            [
                 "SOURCE_FILE",
                 "SOURCE_RECORD_NUMBER",
                 "TXN_NO",
-                "PARTY_NAME",
                 "FLAG",
-            ]
+            ],
+        ),
+    }
 
+    exported = {}
+
+    for report_name, (path, rows, columns) in reports.items():
         with path.open(
             "w",
             newline="",
             encoding="utf-8",
         ) as file:
-            writer = csv.DictWriter(file, fieldnames=columns)
+            writer = csv.DictWriter(
+                file,
+                fieldnames=columns,
+                extrasaction="ignore",
+            )
             writer.writeheader()
             writer.writerows(rows)
 

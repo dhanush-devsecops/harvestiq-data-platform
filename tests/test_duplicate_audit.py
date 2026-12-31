@@ -1,3 +1,4 @@
+
 import csv
 from copy import deepcopy
 
@@ -13,7 +14,10 @@ def sample_records():
             "SOURCE_FILE": "jan.csv",
             "SOURCE_RECORD_NUMBER": 1,
             "TXN_NO": "TX001",
-            "PARTY_NAME": "Ramesh Patil",
+            "PARTY_NAME": "SYNTHETIC_PARTY_A",
+            "MOBILE": "SYNTHETIC_PHONE_A",
+            "VILLAGE": "SYNTHETIC_VILLAGE_A",
+            "PARTY_CODE": "SYNTHETIC_CODE_A",
             "QTY": "10",
             "UNIT": "Qtl",
             "AMOUNT": "35000",
@@ -22,7 +26,10 @@ def sample_records():
             "SOURCE_FILE": "feb.csv",
             "SOURCE_RECORD_NUMBER": 5,
             "TXN_NO": "TX001",
-            "PARTY_NAME": "Ramesh Patil",
+            "PARTY_NAME": "SYNTHETIC_PARTY_A",
+            "MOBILE": "SYNTHETIC_PHONE_A",
+            "VILLAGE": "SYNTHETIC_VILLAGE_A",
+            "PARTY_CODE": "SYNTHETIC_CODE_A",
             "QTY": "10",
             "UNIT": "Qtl",
             "AMOUNT": "35000",
@@ -32,6 +39,9 @@ def sample_records():
             "SOURCE_RECORD_NUMBER": 12,
             "TXN_NO": "TX002",
             "PARTY_NAME": "TEST",
+            "MOBILE": "",
+            "VILLAGE": "",
+            "PARTY_CODE": "",
             "QTY": "1",
             "UNIT": "Qtl",
             "AMOUNT": "50000",
@@ -40,7 +50,10 @@ def sample_records():
             "SOURCE_FILE": "jan.csv",
             "SOURCE_RECORD_NUMBER": 20,
             "TXN_NO": "TX002",
-            "PARTY_NAME": "Shankar Shinde",
+            "PARTY_NAME": "SYNTHETIC_PARTY_B",
+            "MOBILE": "SYNTHETIC_PHONE_B",
+            "VILLAGE": "SYNTHETIC_VILLAGE_B",
+            "PARTY_CODE": "SYNTHETIC_CODE_B",
             "QTY": "30",
             "UNIT": "Qtl",
             "AMOUNT": "50000",
@@ -65,16 +78,23 @@ def test_audit_identifies_transaction_conflicts():
     conflict = result["transaction_conflict_groups"][0]
 
     assert conflict["TXN_NO"] == "TX002"
-    assert "PARTY_NAME" in conflict["DIFFERING_COLUMNS"]
     assert "QTY" in conflict["DIFFERING_COLUMNS"]
+    assert "PARTY_NAME" not in conflict["DIFFERING_COLUMNS"]
 
 
-def test_audit_flags_suspected_test_records():
+def test_audit_flags_suspected_test_records_without_name():
     result = audit_duplicates(sample_records())
 
     assert len(result["suspected_test_records"]) == 1
-    assert result["suspected_test_records"][0]["PARTY_NAME"] == "TEST"
 
+    flagged = result["suspected_test_records"][0]
+
+    assert flagged["TXN_NO"] == "TX002"
+    assert flagged["FLAG"] == "SUSPECTED_TEST_OR_DEMO"
+    assert "PARTY_NAME" not in flagged
+    assert "MOBILE" not in flagged
+    assert "VILLAGE" not in flagged
+    assert "PARTY_CODE" not in flagged
 
 def test_audit_does_not_modify_source_records():
     records = sample_records()
@@ -92,30 +112,38 @@ def test_export_duplicate_reports(tmp_path):
 
     assert len(exported) == 3
 
-    with open(
-        exported["exact_duplicates"],
-        newline="",
-        encoding="utf-8",
-    ) as file:
+    all_report_text = ""
+
+    for path in exported.values():
+        with open(path, encoding="utf-8") as file:
+            all_report_text += file.read()
+
+    with open(exported["exact_duplicates"], newline="", encoding="utf-8") as file:
         exact_rows = list(csv.DictReader(file))
 
-    with open(
-        exported["transaction_conflicts"],
-        newline="",
-        encoding="utf-8",
-    ) as file:
-        conflict_rows = list(csv.DictReader(file))
+    with open(exported["transaction_conflicts"], newline="", encoding="utf-8") as file:
+        conflict_reader = csv.DictReader(file)
+        conflict_rows = list(conflict_reader)
+        conflict_columns = conflict_reader.fieldnames
 
-    with open(
-        exported["suspected_test_records"],
-        newline="",
-        encoding="utf-8",
-    ) as file:
-        test_rows = list(csv.DictReader(file))
+    with open(exported["suspected_test_records"], newline="", encoding="utf-8") as file:
+        test_reader = csv.DictReader(file)
+        test_rows = list(test_reader)
+        test_columns = test_reader.fieldnames
 
     assert len(exact_rows) == 2
     assert len(conflict_rows) == 2
     assert len(test_rows) == 1
+
+    sensitive_fields = {"PARTY_NAME", "MOBILE", "VILLAGE", "PARTY_CODE"}
+
+    assert sensitive_fields.isdisjoint(conflict_columns)
+    assert sensitive_fields.isdisjoint(test_columns)
+
+    assert "SYNTHETIC_PARTY_A" not in all_report_text
+    assert "SYNTHETIC_PARTY_B" not in all_report_text
+    assert "SYNTHETIC_PHONE_A" not in all_report_text
+    assert "SYNTHETIC_PHONE_B" not in all_report_text
 
 
 def test_empty_input_returns_empty_reports(tmp_path):
@@ -162,13 +190,13 @@ def test_multiple_records_in_one_transaction_conflict():
 
 def test_test_demo_detection_is_case_insensitive():
     records = sample_records()
-
     records[2]["PARTY_NAME"] = "dEmO entry"
 
     result = audit_duplicates(records)
 
     assert len(result["suspected_test_records"]) == 1
-    assert result["suspected_test_records"][0]["PARTY_NAME"] == "dEmO entry"
+    assert result["suspected_test_records"][0]["FLAG"] == "SUSPECTED_TEST_OR_DEMO"
+    assert "PARTY_NAME" not in result["suspected_test_records"][0]
 
 
 def test_audit_group_ids_are_repeatable():
@@ -199,18 +227,18 @@ def test_audit_group_ids_are_repeatable():
     assert first_conflict_ids == second_conflict_ids
 
 
-def test_empty_transaction_conflict_report_has_all_columns(tmp_path):
+def test_empty_transaction_conflict_report_has_safe_columns(tmp_path):
     result = audit_duplicates(sample_records()[:2])
 
     exported = export_duplicate_reports(result, str(tmp_path))
 
-    with open(
-        exported["transaction_conflicts"],
-        newline="",
-        encoding="utf-8",
-    ) as file:
+    with open(exported["transaction_conflicts"], newline="", encoding="utf-8") as file:
         reader = csv.DictReader(file)
-        assert len(reader.fieldnames) == 21
-        assert "TXN_DATE" in reader.fieldnames
-        assert "HAMALI" in reader.fieldnames
+
+        assert reader.fieldnames == [
+            "GROUP_ID",
+            "TXN_NO",
+            "SOURCE_FILE",
+            "SOURCE_RECORD_NUMBER",
+        ]
         assert list(reader) == []

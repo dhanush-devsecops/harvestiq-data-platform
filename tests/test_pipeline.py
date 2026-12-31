@@ -66,6 +66,7 @@ def test_pipeline_completes_successfully(monkeypatch, tmp_path):
 
     expected_reports = [
         "source_profile.json",
+        "standardized_quantities.csv",
         "exact_duplicates.csv",
         "transaction_conflicts.csv",
         "suspected_test_records.csv",
@@ -76,8 +77,7 @@ def test_pipeline_completes_successfully(monkeypatch, tmp_path):
     for filename in expected_reports:
         assert (tmp_path / filename).exists()
 
-    assert len(result["report_paths"]) == 6
-
+    assert len(result["report_paths"]) == 7
 
 def test_pipeline_duplicate_audit_exports_findings(
     monkeypatch, tmp_path
