@@ -20,19 +20,21 @@
 
 **HarvestIQ** is a data foundation and market analytics project being developed for **Panchganga Gul Adat, Kolhapur, Maharashtra**.
 
-The platform aims to transform monthly auction, sales, payment and public market-price records into structured, reliable and actionable business insights.
+The platform aims to transform monthly auction, sales and payment records into structured, reliable and auditable business data.
 
-The primary goal is to help the client understand auction-price fairness, monitor delayed trader payments and identify the performance of different jaggery packs and grades.
+The current focus is on reliable source-data processing, transaction traceability, payment-data quality and preparation for approved pack- and grade-wise analysis.
 
 ## 🎯 Business Objectives
 
-| Objective | What HarvestIQ aims to achieve |
+| Objective | Phase 1 scope |
 |---|---|
-| Auction Fairness | Compare auction prices with same-day Kolhapur market prices for the same colour grade. |
-| Payment Monitoring | Understand payment delays between farmer payouts and trader receipts. |
-| Money at Risk | Measure funds blocked due to delayed trader settlements and calculate the associated interest cost. |
-| Pack & Grade Analysis | Identify which packs and grades generate better business performance. |
-| Data Reliability | Account for every source row and maintain documented validation results. |
+| Data Reliability | Account for every source row and maintain traceable validation results. |
+| Payment Monitoring | Prepare reliable transaction and payment-date data for approved analysis. |
+| Pack & Grade Analysis | Standardise quantities and prepare data for pack- and grade-wise analysis. |
+| Auditability | Identify duplicate records, transaction conflicts and unresolved data issues. |
+| Privacy | Protect farmer and trader personal information in analytical outputs. |
+
+External market-price benchmarking is not included in the current Phase 1 implementation without further client confirmation and approval.
 
 ## 🏗️ Proposed System Architecture
 
@@ -76,7 +78,7 @@ The primary goal is to help the client understand auction-price fairness, monito
 
 *Architecture shown above is the proposed Phase 1 design and is subject to client approval.*
 
-## ⚙️ Technology Stack
+## ⚙️ Technology Stack (Current and Planned)
 
 | Technology | Purpose |
 |---|---|
@@ -92,47 +94,47 @@ The primary goal is to help the client understand auction-price fairness, monito
 
 ## 📊 Key Analytics Planned
 
-- Auction price vs. market price comparison.
-- Price differences by date and colour grade.
-- Trader payment delays.
-- Money stuck and associated interest cost.
-- Pack-wise and grade-wise performance.
-- Data quality and source-row reconciliation.
+- Source-row accounting and data-quality reporting.
+- Quantity standardisation into quintals.
+- Duplicate and transaction-conflict investigation.
+- Payment-date quality monitoring.
+- Pack-wise and grade-wise analysis after business rules are approved.
+- Trader payment monitoring after transaction roles and matching rules are confirmed.
 
-All business calculations will follow the confirmed client requirements and approved assumptions.
+External market-price comparison and interest-cost calculations remain outside the current Phase 1 implementation scope until the client confirms and approves the requirements.
 
 ## 📁 Project Structure
 
-The following is the planned repository structure. Directories will be added as the design is finalized.
+Current repository structure:
 
 ```text
 harvestiq-data-platform/
-│
-├── config/                 # Project configuration
+├── config/
 ├── data/
-│   ├── raw/                # Protected source data (not committed)
-│   ├── interim/            # Intermediate processing data
-│   ├── processed/          # Validated analytical data
-│   └── market/             # Public market data
-│
+│   ├── raw/                 # Protected source files (not committed)
+│   ├── interim/             # Intermediate reports
+│   ├── processed/
+│   └── market/
+├── docs/
+│   ├── TECHNICAL_DESIGN.md
+│   ├── TASK_2_IMPLEMENTATION_APPROACH.md
+│   └── DECISION_LOG.md
 ├── src/
-│   ├── ingestion/          # Source file loading
-│   ├── validation/         # Data quality checks
-│   ├── transformation/     # Data cleaning and transformation
-│   ├── market_data/        # Market data integration
-│   └── analytics/          # Business metrics
-│
-├── sql/                    # Analytical SQL queries
-├── dashboard/              # Streamlit application
-├── tests/                  # Automated tests
-├── reports/                # Findings and quality reports
-├── logs/                   # Processing logs
-│
+│   └── harvestiq/
+│       ├── dates.py
+│       ├── ingestion.py
+│       ├── profiling.py
+│       ├── validation.py
+│       ├── quality.py
+│       ├── duplicate_audit.py
+│       ├── units.py
+│       └── pipeline.py
+├── tests/
+├── logs/
 ├── requirements.txt
 ├── README.md
 └── .gitignore
 ```
-
 ## 🚀 Getting Started
 
 ### Prerequisites
@@ -177,13 +179,25 @@ python -c "import duckdb, polars, pandera; print('HarvestIQ environment ready!')
 
 | Phase | Work | Status |
 |---|---|---|
-| Phase 1 | Project environment and Git setup | Completed |
-| Phase 2 | Source data inspection and design approval | In Progress |
-| Phase 3 | Data ingestion and validation | Planned |
-| Phase 4 | Market data integration | Planned |
-| Phase 5 | Analytical tables and business metrics | Planned |
-| Phase 6 | Dashboard and reports | Planned |
-| Phase 7 | Testing and release | Planned |
+| Phase 1 | Project environment and repository setup | Completed |
+| Phase 2 | Source profiling, ingestion and initial validation | Implemented and tested |
+| Phase 3 | Duplicate auditing and quantity standardisation | Implemented and tested |
+| Phase 4 | Task 2 row classification and correction audit | Pending client approval and implementation |
+| Phase 5 | Transaction matching and business-rule implementation | Pending confirmation |
+| Phase 6 | Streamlit dashboard and role-based access | Planned |
+| Phase 7 | Final testing, client review and release | Planned |
+
+### Current implementation
+
+- Source ingestion with source-file and source-record traceability.
+- Source profiling and data-quality validation.
+- Duplicate and transaction-conflict audit reports.
+- Privacy-conscious audit report exports.
+- Quantity standardisation into quintals.
+- Pipeline integration.
+- 49 automated tests passing in the latest full test run.
+
+The Task 2 implementation approach is prepared for client review. Final classification, correction auditing and transaction matching are not yet implemented.
 
 ## 🔐 Data Privacy & Security
 
@@ -206,9 +220,36 @@ python -c "import duckdb, polars, pandera; print('HarvestIQ environment ready!')
 
 ## 📌 Current Status
 
-HarvestIQ is currently in its initial development and design stage.
+HarvestIQ has progressed beyond initial environment setup.
 
-The Python environment, core data-processing dependencies and GitHub repository have been initialized. Source-data inspection, technical design approval and subsequent implementation are part of the ongoing project work.
+### Implemented and tested
+
+- Source ingestion with source-file and source-record traceability.
+- Source profiling and data-quality validation.
+- Duplicate and transaction-conflict audit reports.
+- Privacy-conscious audit report exports.
+- Quantity standardisation into quintals:
+  - Qtl remains unchanged.
+  - Kg is converted to quintals.
+  - Box conversion remains pending package mapping.
+  - Original quantity and unit values are preserved.
+- Processing pipeline integration.
+
+**Automated tests:** 49 passed in the latest full test run.
+
+### Pending work
+
+- Client approval of the Task 2 implementation approach.
+- Confirmation of transaction-type mapping to farmer and trader roles.
+- Final row classification and correction auditing.
+- Approved patti-to-trader-sale matching.
+- Consistent anonymised farmer IDs after role and identity verification.
+- Role-based dashboard access.
+- Streamlit dashboard development and testing.
+
+External market-price benchmarking is not included in the current Phase 1 implementation without further client approval.
+
+Original client source files and confidential transaction data are excluded from Git tracking.
 
 ---
 
