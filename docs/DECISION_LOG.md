@@ -4,8 +4,8 @@
 **Client:** Panchganga Gul Adat
 **Phase:** Phase 1
 **Document status:** Client business rules confirmed; implementation and remaining details subject to verification
-**Version:** 1.3
-**Last updated:** 31-Dec-2026
+**Version:** 1.4
+**Last updated:** 02-Jan-2027
 
 ## 1. Decision register
 
@@ -139,6 +139,7 @@ The following details remain open until confirmed:
 | 1.1 | 30-Dec-2026 | Updated confirmed business rules, excluded unapproved market benchmarking, documented payment handling, deferred trader statements and recorded quantity/privacy constraints. |
 | 1.2 | 30-Dec-2026 | Added client clarification on consistent farmer anonymised IDs, prohibited merging different individuals or assigning farmer IDs to traders, and recorded transaction role mapping as pending Munim confirmation. |
 | 1.3 | 31-Dec-2026 | Recorded Snehal's reconfirmation that transaction-type mapping remains open pending Vinayak Joshi's confirmation; farmer-ID assignment remains on hold. |
+| 1.4 | 02-Jan-2027 | Recorded Week 2 quantity standardisation and privacy verification results; production farmer-ID assignment remains blocked pending transaction-role confirmation. |
 ---
 
 **Important:** Client confirmation of a business rule does not mean its implementation is complete. Each decision must be verified against the code, processed data and tests before being marked technically complete.
@@ -180,3 +181,42 @@ Partners with authorised access may view:
 Implement role-based access control for staff and partners.
 
 Verify access using separate staff and partner accounts. Confirm that staff cannot retrieve trader-specific outstanding information, including through exports or direct requests.
+
+
+## 6. Week 2 — Privacy and Quantity Standardisation Verification
+
+**Verification date:** 02-Jan-2027
+
+### 6.1 Quantity Standardisation
+
+- Canonical reporting unit: Quintal (Qtl).
+- Kilograms are converted using 1 Qtl = 100 kg.
+- Original quantity and unit values are preserved.
+- Box conversion remains pending package-weight clarification.
+- Standardized CSV exports use an explicit column allowlist.
+
+### 6.2 Privacy Verification
+
+The following implementation checks were completed:
+
+- Standardized exports exclude PARTY_NAME, MOBILE, VILLAGE and PARTY_CODE.
+- Duplicate audit exports use explicit output columns that exclude direct identity fields.
+- Quality reports contain transaction references and issue details, not direct personal identifiers.
+- Source profiling exports structural metadata and aggregate counts rather than transaction values.
+- Git ignores the data and logs directories.
+- No data, log, CSV, JSON or Parquet output files were found among tracked repository files in the verification performed.
+
+### 6.3 Automated Tests
+
+- Total automated tests passed: 59.
+- Privacy-specific tests passed: 10.
+- Tests use synthetic data and do not establish client approval of identity resolution.
+
+### 6.4 Outstanding Privacy Decisions
+
+- Farmer/trader transaction-type mapping remains pending confirmation through Snehal and Vinayak Joshi.
+- Production farmer-ID assignment remains on hold.
+- Conflicting or incomplete identities require review.
+- Repository-wide personal-data scanning requires further verification.
+
+**Verification status:** Export-column privacy checks and repository data-file tracking checks passed. Production farmer identity assignment remains blocked pending client confirmation.

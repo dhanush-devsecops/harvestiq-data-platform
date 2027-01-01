@@ -23,3 +23,6 @@ logs/
 
 # Generated Python packaging metadata
 *.egg-info/
+
+# Private farmer identity mappings
+/data/private/
