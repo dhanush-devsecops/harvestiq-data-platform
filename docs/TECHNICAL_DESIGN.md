@@ -217,7 +217,47 @@ The original archive remains unchanged and is excluded from version control.
 
 Any future correction must be implemented as a documented, repeatable rule. No manual editing of the original source files is permitted.
 
-### 5.6 Interpretation Limitations
+### 5.6 Quantity Standardisation
+
+**Canonical unit:** Quintal (Qtl).
+
+All successfully converted transaction quantities are represented in Quintals in the standardised quantity field.
+
+| Source unit | Conversion rule | Conversion status |
+|---|---|---|
+| Qtl | Quantity remains unchanged | CONVERTED |
+| Kg | Quantity divided by 100 | CONVERTED |
+| Box | Conversion held until package weight is confirmed | PENDING_PACKAGE_MAPPING |
+| Other or unsupported unit | No conversion applied | UNKNOWN_UNIT |
+
+**Conversion formula:**
+
+1 Quintal = 100 Kilograms.
+
+For kilogram records:
+
+`STANDARD_QTY_QTL = QTY / 100`
+
+The implementation is maintained in `src/harvestiq/units.py`.
+
+**Source-value preservation:**
+
+- Original `QTY` and `UNIT` values are retained.
+- Converted quantities are stored in `STANDARD_QTY_QTL`.
+- The canonical unit is recorded in `STANDARD_UNIT`.
+- Conversion outcomes are recorded in `UNIT_CONVERSION_STATUS`.
+- Invalid, zero and negative quantities are flagged as `INVALID_QUANTITY`.
+- Unsupported units are not silently converted.
+
+**Box conversion limitation:**
+
+The BRD describes a standard box weight of 30 kg. However, product-variety descriptions such as `Box 1kg` require confirmation before applying a universal conversion. Box records therefore remain pending package mapping until the applicable package weight is verified.
+
+**Validation:**
+
+Automated tests in `tests/test_units.py` cover unchanged Quintal values, kilogram conversion, pending Box conversion, unknown units and invalid quantities.
+
+### 5.7 Interpretation Limitations
 
 The source profile reveals several unresolved business interpretations:
 
