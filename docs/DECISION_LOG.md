@@ -4,7 +4,7 @@
 **Client:** Panchganga Gul Adat
 **Phase:** Phase 1
 **Document status:** Client business rules confirmed; implementation and remaining details subject to verification
-**Version:** 1.4
+**Version:** 1.5
 **Last updated:** 02-Jan-2027
 
 ## 1. Decision register
@@ -18,6 +18,7 @@
 | DEC-005 | Blank payment date is labelled "Not recorded". Invalid payment dates or dates before the transaction date are labelled "Needs verification". Keep these records visible and do not calculate overdue ageing until verified. | Prevents misleading payment and overdue calculations. | Confirmed by Client | 30-Dec-2026 |
 | DEC-006 | Monthly trader statements are deferred to the next release. | Keeps the current release within the agreed scope. | Confirmed by Client | 30-Dec-2026 |
 | DEC-007 | Assign one consistent anonymised ID to each individual farmer across all transaction types. Do not merge different individuals or assign farmer IDs to traders. | Ensures consistent farmer identification while protecting individual privacy and preventing incorrect identity merging. | Farmer-ID rule confirmed; Transaction Role Mapping Pending | 31-Dec-2026 |
+| DEC-008 | Treat source transaction types `Sale` and `SALE` as the same type for now. Preserve the original source value; this assumption does not determine farmer/trader business roles. | Provides temporary case-normalization for analysis without inventing transaction-role classification. | Assumption confirmed by Client | 02-Jan-2027 |
 ## 2. Decision details and implementation notes
 
 ### DEC-001 — Patti-to-trader-sale matching
@@ -85,6 +86,13 @@
 - Keep the farmer/trader transaction-type mapping as an open assumption until Snehal provides confirmation.
 - Do not perform production farmer-ID assignment until the farmer/trader transaction roles are confirmed and identity resolution is sufficiently verified.
 - Once confirmed, assign one stable anonymised ID to each individual farmer across all transaction types. Never merge different people or assign farmer IDs to traders.
+
+### DEC-008 — Sale / SALE normalization assumption
+
+- Treat `Sale` and `SALE` as the same transaction type for now.
+- Preserve the original source `TYPE` value; do not overwrite or destructively normalize source data.
+- This is a temporary normalization assumption only. It does not establish whether Sale represents a farmer-side or trader-side transaction.
+- Do not infer the business role of Aavak, Patti, Purchase, Sale/SALE or Vikri from the label alone.
 ## 3. Additional implementation constraints and open decisions
 
 ### Quantity standardisation
@@ -140,6 +148,7 @@ The following details remain open until confirmed:
 | 1.2 | 30-Dec-2026 | Added client clarification on consistent farmer anonymised IDs, prohibited merging different individuals or assigning farmer IDs to traders, and recorded transaction role mapping as pending Munim confirmation. |
 | 1.3 | 31-Dec-2026 | Recorded Snehal's reconfirmation that transaction-type mapping remains open pending Vinayak Joshi's confirmation; farmer-ID assignment remains on hold. |
 | 1.4 | 02-Jan-2027 | Recorded Week 2 quantity standardisation and privacy verification results; production farmer-ID assignment remains blocked pending transaction-role confirmation. |
+| 1.5 | 02-Jan-2027 | Added the client's Sale/SALE normalization assumption and made the confirmed matching, 3% blank-commission and separate Powder rules explicit in the TDD; retained unresolved role mapping and FIFO ordering details as open points. |
 ---
 
 **Important:** Client confirmation of a business rule does not mean its implementation is complete. Each decision must be verified against the code, processed data and tests before being marked technically complete.

@@ -3,8 +3,8 @@
 
 **Project:** HarvestIQ – Phase 1: Data Foundation and Market Analytics  
 **Client:** Panchganga Gul Adat, Kolhapur, Maharashtra  
-**Document Version:** 0.1 – Initial Draft  
-**Prepared:** 26 December 2026  
+**Document Version:** 0.2 – Revised Draft
+**Prepared:** 02 January 2027
 **Status:** Draft – Team Review and Client Approval Pending
 
 ---
@@ -13,13 +13,15 @@
 
 HarvestIQ is a data foundation and market analytics platform proposed for Panchganga Gul Adat, a jaggery commission agency in Kolhapur, Maharashtra.
 
-The platform will organize the client's auction, sales, payment and public market-price records into a reliable analytical system.
+The platform will organize the client's auction, patti, sales and payment records into a reliable analytical system.
 
 The project addresses three primary business questions:
 
-1. Are auction prices fair compared with the same-day Kolhapur market price for the same colour grade?
-2. How much money remains blocked when farmers are paid before traders settle their payments, and what is the associated interest cost?
+1. Can auction, patti, sale and settlement records be reconciled consistently and transparently?
+2. How much money remains outstanding when farmers are paid before traders settle their payments, subject to verified payment dates and approved business rules?
 3. Which jaggery packs and grades generate better business performance?
+
+External market-price benchmarking is not included in Phase 1. It must not be implemented unless the client separately approves it.
 
 The first release focuses on data ingestion, validation, structured analytical storage, business measures, dashboards and reporting. Forecasting is outside Phase 1 and is reserved for Release 2.0.
 
@@ -33,7 +35,6 @@ The first release focuses on data ingestion, validation, structured analytical s
 - Validate data quality on every processing run.
 - Identify duplicates and test records.
 - Build structured analytical tables.
-- Integrate relevant public market-price data.
 - Calculate client-approved business measures.
 - Develop a Streamlit dashboard.
 - Produce findings and data quality reports.
@@ -55,7 +56,7 @@ The proposed business workflow is:
 4. Settlement information records bid, weighing, grading and deductions.
 5. Farmers may receive payment before the corresponding trader payment is received.
 6. Trader receipts are recorded and reconciled.
-7. The agency needs to analyze market-price differences, payment delays and pack/grade performance.
+7. The agency needs to analyze transaction reconciliation, payment delays and pack/grade performance.
 
 The actual field-level workflow will be confirmed against the BRD and monthly source files.
 
@@ -89,8 +90,8 @@ CLIENT MONTHLY SOURCE FILES
        +-----+------+
        |            |
        v            v
-  BUSINESS       MARKET DATA
-   METRICS       INTEGRATION
+  BUSINESS      DATA QUALITY
+   METRICS        REPORTS
        |            |
        +-----+------+
              |
@@ -253,6 +254,8 @@ The implementation is maintained in `src/harvestiq/units.py`.
 
 The BRD describes a standard box weight of 30 kg. However, product-variety descriptions such as `Box 1kg` require confirmation before applying a universal conversion. Box records therefore remain pending package mapping until the applicable package weight is verified.
 
+**Commission assumption:** When the source commission value is blank or missing, assume commission is 3%. Preserve the original source value and record when the 3% default is applied. The calculation basis and treatment of invalid non-blank commission values remain open for confirmation.
+
 **Validation:**
 
 Automated tests in `tests/test_units.py` cover unchanged Quintal values, kilogram conversion, pending Box conversion, unknown units and invalid quantities.
@@ -261,12 +264,13 @@ Automated tests in `tests/test_units.py` cover unchanged Quintal values, kilogra
 
 The source profile reveals several unresolved business interpretations:
 
-- Blank commission values cannot yet be assumed to mean either 3% or zero.
+- Blank or missing commission values use the client-confirmed 3% assumption; preserve the raw value and record default application. The calculation basis and invalid non-blank values remain open.
 - Blank hamali values cannot automatically be treated as zero.
 - RATE does not explicitly identify its unit; the BRD's rate rule must be applied and tested.
 - BOX and product-variety descriptions require careful mapping before quantity conversion.
-- Transaction types such as `Sale`, `SALE` and `Vikri` must retain their original values until the approved classification mapping is documented.
+- `Sale` and `SALE` are treated as the same type for now as a temporary normalization assumption; preserve the original source value. This does not determine whether either type represents a farmer or trader. The business roles of all transaction types remain unconfirmed.
 - Missing PAY_DATE values prevent complete payment-delay and interest calculations for the affected records.
+- Powder is handled separately and is not compared with other grades.
 
 These items are carried into the risks and decision log. They must not be silently resolved by technical assumptions.
 
@@ -277,7 +281,7 @@ These items are carried into the risks and decision log. They must not be silent
 The data model is divided into two layers:
 
 1. **First data-foundation slice:** source registration, raw record preservation, row-level audit and data-quality tracking.
-2. **Future analytical layer:** auction, party, payment and public market tables.
+2. **Future analytical layer:** auction, party, transaction matching and payment tables.
 
 The current Python pipeline reads source records and generates profiling, duplicate and quality reports. It does not yet create or populate a relational database.
 
@@ -428,7 +432,6 @@ The following tables are part of the proposed target design. They are not part o
 | fact_patti | One row per confirmed farmer settlement record | Source mapping and settlement interpretation to be confirmed |
 | fact_farmer_payment | One row per actual farmer payment event | Requires confirmed payment-event data |
 | fact_trader_receipt | One row per actual trader receipt event | Requires confirmed receipt-event data |
-| fact_public_market_daily | One row per date, market and available commodity/grade combination | Verified public market-price and arrivals dataset |
 | bridge_lot_transaction_match | One row per approved lot-to-transaction match | Client-confirmed matching rules |
 
 ### 6.4 Key Relationships
@@ -445,7 +448,6 @@ Future analytical relationships will include:
 - Auction transactions linked to approved pack, grade and date dimensions.
 - Lot matching records linked to the relevant source transactions.
 - Payment events linked through approved settlement and allocation rules.
-- Public market observations linked by date, market, commodity and comparable grade attributes.
 
 ### 6.5 Privacy and Key Management
 
@@ -461,9 +463,8 @@ The following must be resolved before the future analytical tables can be finali
 
 1. Approved mapping of Aavak, Patti, Purchase, Sale, SALE and Vikri.
 2. Whether all source varieties and box descriptions follow the same quantity conversion.
-3. The exact relationship between auction lots, bids, patti and trader sales.
+3. The source field that determines lot age/order for FIFO matching, and the tie-break rule when eligible unmatched lots have the same age. The client-confirmed matching fields and oldest-unmatched rule are documented in Section 9.
 4. The meaning of PAY_DATE and availability of separate farmer-payment and trader-receipt dates.
-5. The approved public market grade and variety mapping.
 
 No analytical table should silently infer these business relationships.
 
@@ -548,6 +549,8 @@ These findings are candidate flags, not approved exclusion decisions. The counts
 
 ### 7.5 Final Business Disposition
 
+No source row is to be set aside, excluded or reclassified on a guess. Records with unresolved meanings, missing values, conflicts or ambiguous matches remain traceable and are flagged for review until an approved business rule determines their disposition.
+
 At the current implementation stage:
 
 - All 4,254 source rows have been read into the pipeline.
@@ -628,61 +631,54 @@ All corrections must be documented. Original source files must remain unchanged.
 
 ## 9. Auction and Transaction Matching
 
-The client has clarified the following bid-to-lot matching rule:
+### 9.1 Client-confirmed patti-to-trader-sale matching rule
 
-- Match on the same date, pack, grade and quantity.
-- If multiple records remain unmatched, use the oldest unmatched record.
+Apply the following rule when the source transaction roles have been confirmed by the client:
 
-Settlement slips contain bid, weighing, grading and deduction information.
+1. Identify farmer patti records and trader sale lots using only the client-approved transaction-type mapping. Do not infer farmer or trader roles from a transaction label.
+2. For each farmer patti, find trader sale lots with the same transaction date, pack, grade and quantity. All four fields must match.
+3. Consider only trader sale lots that have not already been matched. A previously matched lot is not eligible for another patti.
+4. If more than one eligible unmatched lot fits, select the oldest unmatched lot first (FIFO).
+5. Record the match and retain source references so the decision is auditable. Do not reuse the matched lot.
+6. If no eligible lot exists, leave the patti unmatched and report it as an exception. Do not create a match based on a guess.
 
-The implementation will preserve the original records and document how each match is made. Unmatched records and ambiguous matches will be reported rather than silently discarded.
+Partial-quantity matching is not approved and must not be applied. The source field used to determine lot age/order and the tie-break rule for equally old eligible lots remain open; do not invent either rule. Until the client confirms transaction-type roles, do not perform production farmer/trader classification or production matching that depends on that classification.
 
-## 10. Public Market Data Integration
+### 9.2 Commission assumption
 
-The proposed public sources are:
+If a commission value is blank or missing, assume commission is 3%. Preserve the original source value and record that the default was applied. The calculation basis and treatment of invalid non-blank commission values remain open for confirmation.
 
-- Agmarknet.
-- data.gov.in – Variety-wise Daily Market Prices.
+### 9.3 Powder grade handling
 
-The team will use the public market-data guide to identify the appropriate commodity, market, variety and reporting period.
+Powder must not be compared with other grades. Handle it separately and display it independently on the dashboard.
 
-### 10.1 Market Data Requirements
+### 9.4 Settlement information and exception handling
 
-For each downloaded dataset, record:
+Settlement slips contain bid, weighing, grading and deduction information. Preserve original records and document each match. Unmatched records, ambiguous matches and records requiring business clarification remain visible for review; no row is set aside or excluded based on an unconfirmed assumption.
 
-- Source name and dataset reference.
-- Download date.
-- Commodity and market.
-- Date coverage.
-- Relevant grade or variety attributes, where available.
-- Missing market days.
-- Original downloaded data.
+## 10. External Market Data — Excluded from Phase 1
 
-Public data must not be manually edited.
+External public market-price integration and comparison are not part of the approved Phase 1 scope.
 
-The final market-price selection and its comparability with the client's colour-grade classification must be verified before benchmarking.
+No Agmarknet or data.gov.in market-price dataset will be ingested, mapped, benchmarked or used in Phase 1 business measures or dashboard outputs.
+
+This may be reconsidered as a separate enhancement only after the client explicitly approves the scope, source selection, market/commodity mapping and comparability rules.
 
 ## 11. Business Measures
 
-### 11.1 Auction Fairness
+### 11.1 Transaction Reconciliation
 
-Compare the client's auction price with the relevant same-day Kolhapur yard price for the same colour grade.
+Reconcile farmer patti records with trader sale lots only after the client confirms the transaction-type roles. Apply the matching rule in Section 9: same date, pack, grade and quantity; select the oldest eligible unmatched lot; do not reuse a matched lot or perform partial-quantity matching.
 
-**Price Difference = Auction Price − Market Price**
-
-**Percentage Difference = (Price Difference / Market Price) × 100**
-
-Comparisons will only be made when the records are sufficiently comparable. A negative difference alone does not establish unfairness; the report must explain coverage, data limitations and assumptions.
+Unmatched or ambiguous records remain visible as exceptions. Do not infer transaction roles or create matches from assumptions.
 
 ### 11.2 Payment Delay
 
-Measure the time between the farmer payment and the corresponding trader receipt, using the approved matching and allocation rules.
+Measure the time between the farmer payment and the corresponding trader receipt, using only verified payment dates and approved matching and allocation rules.
 
 ### 11.3 Money Stuck
 
-Measure farmer-funded amounts for which the corresponding trader payment has not yet been received.
-
-The calculation must account for partial payments, multiple receipts and changing outstanding balances where applicable.
+Measure farmer-funded amounts for which the corresponding trader payment has not yet been received. Account for partial payments, multiple receipts and changing outstanding balances only where the required source data and approved allocation rules support the calculation.
 
 ### 11.4 Interest Cost
 
@@ -690,29 +686,28 @@ The proposed simple-interest calculation is:
 
 **Interest = Outstanding Principal × Annual Interest Rate × Days / 365**
 
-The client must confirm the applicable interest rate, day-count convention, start/end dates and treatment of partial payments before this is finalized.
+The client must confirm the applicable interest rate, day-count convention, start/end dates and treatment of partial payments before this measure is finalized.
 
 ### 11.5 Pack and Grade Performance
 
-Analyze relevant measures such as:
+Analyze relevant measures supported by the source data and approved business rules, such as:
 
 - Quantity.
 - Sales value.
 - Average price.
 - Commission or margin, as defined by the client.
-- Market-price difference.
 
-Additional measures such as storage return, rejection, moisture, holding stock and net realization will be included only where supported by the BRD and available data.
+Powder must be handled separately and must not be compared with other grades. Additional measures such as storage return, rejection, moisture, holding stock and net realization will be included only where supported by the BRD and available data.
 
 ## 12. Dashboard and Reporting Design
 
 The proposed Streamlit dashboard will contain the following analytical areas:
 
 1. Overall business summary.
-2. Auction price and market benchmark comparison.
+2. Transaction and patti-to-sale reconciliation, subject to confirmed transaction roles.
 3. Payment delay and money-stuck analysis.
-4. Interest-cost analysis.
-5. Pack and grade performance.
+4. Interest-cost analysis, subject to client-approved assumptions.
+5. Pack and grade performance, with Powder displayed separately.
 6. Data quality and source-row reconciliation.
 
 The findings report will be limited to six pages, and a separate data quality note will document processing outcomes, exceptions and limitations.
@@ -726,7 +721,7 @@ Final layouts, filters and report mappings will be checked against the client's 
 - Personal and confidential transaction data must not be committed to GitHub.
 - Logs and reports must not expose personal data.
 - Access to source files will be restricted to authorized team members.
-- Public market data and its download date will be documented.
+- External public market data is excluded from Phase 1 and must not be included without separate client approval.
 
 ## 14. Testing and Quality Assurance
 
@@ -751,7 +746,7 @@ Every processing run should produce logs and data quality results.
 | Source formats | Monthly files may differ | Inspect and document each file |
 | Missing records | Incomplete source data | Reconcile and report gaps |
 | Duplicates | Duplicate transactions may distort metrics | Detect and document |
-| Market comparison | Public market grades may not align with client grades | Verify mapping before comparison |
+| Transaction roles | Farmer/trader roles are not yet confirmed | Do not infer roles or perform production matching until confirmed |
 | Payment matching | Partial or ambiguous payments | Apply approved matching rules and report exceptions |
 | Interest calculation | Rate and convention not fully confirmed | Obtain client approval |
 | Privacy | Sensitive farmer and payment information | Use coded identities and restricted source storage |
@@ -760,10 +755,14 @@ Every processing run should produce logs and data quality results.
 
 | Decision | Current status |
 |---|---|
-| Bid-to-lot matching | Client rule received: same date, pack, grade and quantity; otherwise oldest unmatched |
+| Patti-to-trader-sale matching | Confirmed: same date, pack, grade and quantity; select oldest eligible unmatched lot; no reuse or partial-quantity matching |
+| Blank commission | Assume 3%; preserve source value and record default application; calculation basis remains open |
+| Powder grade | Keep separate; do not compare with other grades; display independently |
+| Sale / SALE | Treat as the same type for now; preserve original source value; temporary normalization assumption only |
+| Transaction-type business roles | Open: do not infer farmer/trader roles or assign production farmer IDs until client confirmation |
 | Settlement slip fields | Bid, weighing, grading and deductions confirmed |
 | Interest rate and convention | Pending confirmation |
-| Public market dataset and market selection | Pending guide and data verification |
+| External market-price benchmarking | Excluded from Phase 1 unless separately approved by the client |
 | Source-to-target mapping | Pending source inspection |
 | Final database schema | Pending source inspection |
 
@@ -775,10 +774,9 @@ Every processing run should produce logs and data quality results.
 | 2 | Design and approval | Client-reviewed TDD |
 | 3 | First data slice | Small end-to-end ingestion and validation demonstration |
 | 4 | Full source ingestion | Twelve monthly files processed and reconciled |
-| 5 | Market data integration | Documented public market dataset |
-| 6 | Analytical layer | Validated tables and business measures |
-| 7 | Dashboard and reporting | Streamlit dashboard and reports |
-| 8 | Testing and release | Verified release package |
+| 5 | Internal analytical layer | Validated transaction, payment and pack/grade measures |
+| 6 | Dashboard and reporting | Streamlit dashboard and reports |
+| 7 | Testing and release | Verified release package |
 
 The team will not proceed beyond the first data slice until the client approves the design.
 
