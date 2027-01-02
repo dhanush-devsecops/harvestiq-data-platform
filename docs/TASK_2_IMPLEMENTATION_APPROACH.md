@@ -83,25 +83,24 @@ The classification and audit mechanisms described in this section are proposed w
 
 ## 4. Patti-to-Trader-Sale Matching Rule
 
-The client-confirmed matching process will be applied as follows:
+The client-confirmed matching rule will be applied to farmer patti and trader-sale records using the following steps:
 
-1. Identify a farmer's patti record.
-2. Identify candidate trader-sale records.
-3. Compare the transaction date. The date must be the same.
-4. Compare the pack. The pack must be the same.
-5. Compare the grade. The grade must be the same.
-6. Compare the quantity. The quantity must be the same.
-7. Only candidates satisfying all four matching conditions will qualify.
-8. If multiple unmatched lots qualify, select the oldest unmatched lot first.
-9. Once a lot is matched, mark it as matched so it cannot be reused for another match.
-10. Retain the matching references and result for audit and verification.
+1. Take one farmer's patti record and identify its transaction date, pack, grade and quantity.
+2. Find the corresponding candidate trader-sale records.
+3. Compare the transaction date. It must be the same on both records.
+4. Compare the pack. It must be the same on both records.
+5. Compare the grade. It must be the same on both records.
+6. Compare the quantity. It must be the same on both records.
+7. A trader-sale record is eligible only when all four conditions (same date, pack, grade and quantity) are satisfied.
+8. If more than one eligible unmatched lot fits, select the oldest unmatched lot.
+9. After matching, mark the selected lot as matched so it cannot be reused for another patti.
+10. Record the source references and matching result so the decision can be traced and audited.
 
 No partial quantity matching or alternative matching rule will be assumed without client approval.
 
-The business rule to select the oldest unmatched lot is client-confirmed. However, the source field or ordering method used to determine which eligible lot is oldest remains an open technical decision in the Decision Log. No FIFO ordering field will be assumed until this is clarified and approved.
+The oldest-unmatched-lot selection rule is client-confirmed. However, the source field or ordering method used to determine which eligible lot is oldest remains an open technical decision in the Decision Log. No FIFO ordering field will be assumed until this is clarified and approved.
 
-If required values are missing, invalid or ambiguous, the record will remain unmatched and be flagged for review rather than forcing a match.
-
+If the required values are missing, invalid or ambiguous, or no eligible matching sale is found, the record will remain unmatched and visible for review. No row will be force-matched, silently excluded or set aside based on a guess.
 ## 5. Commission Rule
 
 The client has confirmed that a blank commission value must be assumed to be 3%.
@@ -116,6 +115,8 @@ Implementation:
 
 The commission calculation basis and treatment of other invalid nonblank commission values remain subject to clarification unless separately confirmed.
 
+The blank commission assumption of 3 per cent is recorded in the Decision Log as an explicit business assumption.
+
 ## 6. Powder and Grade Handling
 
 Powder must be treated separately from other grades.
@@ -124,6 +125,7 @@ Powder must be treated separately from other grades.
 - Powder records will be maintained separately in analytical comparisons.
 - Powder will be displayed independently on the dashboard.
 - No cross-grade comparison will be performed for powder.
+This treatment is recorded in the Decision Log as an explicit business assumption.
 
 ## 7. Open Assumptions and Decision Log
 
@@ -146,6 +148,8 @@ Unresolved items include:
 No row will be set aside based on an unconfirmed assumption.
 
 Until a rule is confirmed, original values will be preserved and affected records will remain visible with appropriate review flags.
+
+The matching rule, the 3 per cent blank commission assumption and the separate treatment of Powder are recorded in the Decision Log. These assumptions will remain traceable, and no transaction row will be set aside based on a guess or an unconfirmed assumption.
 
 ## 8. Payment-Date Handling
 
