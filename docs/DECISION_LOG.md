@@ -4,7 +4,7 @@
 **Client:** Panchganga Gul Adat
 **Phase:** Phase 1
 **Document status:** Client business rules confirmed; implementation and remaining details subject to verification
-**Version:** 1.5
+**Version:** 1.6
 **Last updated:** 02-Jan-2027
 
 ## 1. Decision register
@@ -19,6 +19,7 @@
 | DEC-006 | Monthly trader statements are deferred to the next release. | Keeps the current release within the agreed scope. | Confirmed by Client | 30-Dec-2026 |
 | DEC-007 | Assign one consistent anonymised ID to each individual farmer across all transaction types. Do not merge different individuals or assign farmer IDs to traders. | Ensures consistent farmer identification while protecting individual privacy and preventing incorrect identity merging. | Farmer-ID rule confirmed; Transaction Role Mapping Pending | 31-Dec-2026 |
 | DEC-008 | Treat source transaction types `Sale` and `SALE` as the same type for now. Preserve the original source value; this assumption does not determine farmer/trader business roles. | Provides temporary case-normalization for analysis without inventing transaction-role classification. | Assumption confirmed by Client | 02-Jan-2027 |
+| DEC-009 | Public publication of reconciliation reports and source checksum files (`Task1_Load_Reconciliation.csv`, `Task1_Load_Reconciliation.xlsx`, `Task1_Summary.txt`, `source_file_checksums.csv`). Do not publish these files to the public GitHub repository; keep them in the private project folder until explicit client approval is received. | Snehal has not granted permission to publish these files publicly. | Open / Not yet decided | 02-Jan-2027 |
 ## 2. Decision details and implementation notes
 
 ### DEC-001 — Patti-to-trader-sale matching
@@ -93,6 +94,19 @@
 - Preserve the original source `TYPE` value; do not overwrite or destructively normalize source data.
 - This is a temporary normalization assumption only. It does not establish whether Sale represents a farmer-side or trader-side transaction.
 - Do not infer the business role of Aavak, Patti, Purchase, Sale/SALE or Vikri from the label alone.
+
+### DEC-009 — Public publication of reconciliation reports and source checksum files
+
+- **Decision:** Public publication of reconciliation reports and source checksum files.
+- **Status:** Open / Not yet decided.
+- **Client instruction:** Snehal has not granted permission to publish these files publicly. They must remain in the private folder until explicit approval is received.
+- **Restriction:** Do not publish the following files to the public GitHub repository:
+  1. `Task1_Load_Reconciliation.csv`
+  2. `Task1_Load_Reconciliation.xlsx`
+  3. `Task1_Summary.txt`
+  4. `source_file_checksums.csv`
+- **Handling:** Keep all four files in the private local project folder outside Git. Remove any copied versions from the public Git working tree without deleting the private originals.
+- **Open details:** Revisit only after explicit written approval is received from Snehal specifying which files (if any) may be published publicly.
 ## 3. Additional implementation constraints and open decisions
 
 ### Quantity standardisation
@@ -149,6 +163,7 @@ The following details remain open until confirmed:
 | 1.3 | 31-Dec-2026 | Recorded Snehal's reconfirmation that transaction-type mapping remains open pending Vinayak Joshi's confirmation; farmer-ID assignment remains on hold. |
 | 1.4 | 02-Jan-2027 | Recorded Week 2 quantity standardisation and privacy verification results; production farmer-ID assignment remains blocked pending transaction-role confirmation. |
 | 1.5 | 02-Jan-2027 | Added the client's Sale/SALE normalization assumption and made the confirmed matching, 3% blank-commission and separate Powder rules explicit in the TDD; retained unresolved role mapping and FIFO ordering details as open points. |
+| 1.6 | 02-Jan-2027 | Added DEC-009 recording that public publication of Week 2 Task 1 reconciliation reports and source checksum files is open / not yet decided; restricted all four files to the private folder pending Snehal's explicit approval. |
 ---
 
 **Important:** Client confirmation of a business rule does not mean its implementation is complete. Each decision must be verified against the code, processed data and tests before being marked technically complete.
