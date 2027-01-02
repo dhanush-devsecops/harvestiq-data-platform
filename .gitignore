@@ -26,3 +26,6 @@ logs/
 
 # Private farmer identity mappings
 /data/private/
+# Restricted Week 2 Task 1 outputs pending client approval (DEC-009)
+Week2_Task1/reports/
+Week2_Task1/checksums/
